@@ -47,7 +47,7 @@
     "zoomIn": "放大",
     "zoomOut": "縮小",
     "fit": "符合畫面",
-    "reset": "重置"
+    "actualSize": "以 100% 顯示"
   },
   "drawer": {
     "particleSettings": "粒子設定",

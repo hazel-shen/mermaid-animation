@@ -1,5 +1,6 @@
 import type { DiagramNode } from '../types';
 import { getLuminance } from './colorUtils';
+import { drawTextBlock } from './drawTextBlock';
 
 /** Truncate text with ellipsis so it fits within maxWidth pixels. */
 export const truncateText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string => {
@@ -72,15 +73,26 @@ export const drawClassNode = (
   for (const cl of classLines) {
     if (cl.divider) {
       curY += scaledDivPad;
-      lastDividerY = curY;
+      const dividerY = cl.dividerY ?? curY;
+      lastDividerY = dividerY;
       ctx.beginPath();
       ctx.strokeStyle = dividerColor;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([]);
-      ctx.moveTo(x - width / 2 + 1.5, curY);
-      ctx.lineTo(x + width / 2 - 1.5, curY);
+      ctx.moveTo(x - width / 2 + 1.5, dividerY);
+      ctx.lineTo(x + width / 2 - 1.5, dividerY);
       ctx.stroke();
       curY += scaledDivPad + 1;
+    } else if (cl.layout) {
+      const { x: textX, y: textY, fontSize, fontFamily, bold } = cl.layout;
+      ctx.fillStyle = textColor;
+      ctx.font = `${bold ? 'bold ' : ''}${fontSize}px ${fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTextBlock(ctx, cl.layout, textX, textY);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      curY += cl.bold ? scaledTitleH : scaledLineH;
     } else if (cl.bold) {
       ctx.fillStyle = textColor;
       ctx.font = `bold ${TITLE_FONT_SIZE}px Red Hat Text, sans-serif`;

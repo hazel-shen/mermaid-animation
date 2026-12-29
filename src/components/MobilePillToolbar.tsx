@@ -8,12 +8,13 @@ interface MobilePillToolbarProps {
   isControlBarOpen: boolean;
   onToggleEditor: () => void;
   onFit: () => void;
+  onActualSize: () => void;
   onToggleDrawer: () => void;
 }
 
 // Mobile-only draggable pill toolbar.
 export const MobilePillToolbar: React.FC<MobilePillToolbarProps> = ({
-  isEditorOpen, scale, isControlBarOpen, onToggleEditor, onFit, onToggleDrawer,
+  isEditorOpen, scale, isControlBarOpen, onToggleEditor, onFit, onActualSize, onToggleDrawer,
 }) => {
   const { t } = useTranslation();
   const pillRef = React.useRef<HTMLDivElement>(null);
@@ -76,14 +77,12 @@ export const MobilePillToolbar: React.FC<MobilePillToolbarProps> = ({
     if (!el) return;
 
     const onDown = (e: PointerEvent) => {
-      e.preventDefault();
       didDragRef.current = false;
       wasDragRef.current = false;
       dragRef.current = {
         startX: e.clientX, startY: e.clientY,
         origX: posRef.current.x, origY: posRef.current.y,
       };
-      el.setPointerCapture(e.pointerId);
       el.style.cursor = 'grabbing';
     };
 
@@ -92,8 +91,11 @@ export const MobilePillToolbar: React.FC<MobilePillToolbarProps> = ({
       e.preventDefault();
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
-      if (Math.hypot(dx, dy) > 4) didDragRef.current = true;
-      if (!didDragRef.current) return;
+      if (!didDragRef.current) {
+        if (Math.hypot(dx, dy) <= 4) return;
+        didDragRef.current = true;
+        el.setPointerCapture(e.pointerId);
+      }
       const { w, h } = vpRef.current;
       const pillW = el.offsetWidth || 260;
       const pillH = el.offsetHeight || 48;
@@ -139,9 +141,15 @@ export const MobilePillToolbar: React.FC<MobilePillToolbarProps> = ({
         <Code size="1.1em" />
       </button>
       <div className="w-px self-stretch bg-gray-200 flex-shrink-0 my-[0.3em]" />
-      <span className="font-mono text-slate-400 px-[0.6em] tabular-nums whitespace-nowrap text-[0.5em]">
+      <button
+        type="button"
+        onClick={e => { if (e.detail === 0 || !wasDragRef.current) onActualSize(); }}
+        title={t('zoom.actualSize')}
+        aria-label={t('zoom.actualSize')}
+        className="self-stretch font-mono text-slate-600 px-1.5 tabular-nums whitespace-nowrap text-sm active:bg-gray-100 transition-colors"
+      >
         {Math.round(scale * 100)}%
-      </span>
+      </button>
       <div className="w-px self-stretch bg-gray-200 flex-shrink-0 my-[0.3em]" />
       <button
         onClick={() => { if (!wasDragRef.current) onFit(); }}

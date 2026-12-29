@@ -255,8 +255,7 @@ describe('useCanvasTransform – fitToScreen', () => {
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     act(() => { result.current.diagramSizeRef.current = { w: 400, h: 300 }; });
     act(() => { result.current.fitToScreen(); });
-    // scaleX=(800-48)/400=1.88, scaleY=(600-48)/300=1.84 → fitScale=1.84
-    expect(result.current.transformState.scale).toBeCloseTo(1.84, 1);
+    expect(result.current.transformState.scale).toBeCloseTo((600 - 32) / 300);
   });
 
   it('centres the diagram horizontally and vertically', () => {
@@ -264,9 +263,9 @@ describe('useCanvasTransform – fitToScreen', () => {
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     act(() => { result.current.diagramSizeRef.current = { w: 400, h: 300 }; });
     act(() => { result.current.fitToScreen(); });
-    // fitX=(800-400*1.84)/2=32, fitY=(600-300*1.84)/2=24
-    expect(result.current.transformState.x).toBeCloseTo(32, 0);
-    expect(result.current.transformState.y).toBeCloseTo(24, 0);
+    const scale = (600 - 32) / 300;
+    expect(result.current.transformState.x).toBeCloseTo((800 - 400 * scale) / 2);
+    expect(result.current.transformState.y).toBeCloseTo(16);
   });
 
   it('caps scale at 2 even when diagram is tiny', () => {
@@ -275,5 +274,36 @@ describe('useCanvasTransform – fitToScreen', () => {
     act(() => { result.current.diagramSizeRef.current = { w: 50, h: 50 }; });
     act(() => { result.current.fitToScreen(); });
     expect(result.current.transformState.scale).toBeLessThanOrEqual(2);
+  });
+
+  it('refits after the viewport grows and preserves manual zoom on later resizes', () => {
+    const canvas = makeCanvas(400, 600);
+    const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
+    act(() => {
+      result.current.diagramSizeRef.current = { w: 800, h: 300 };
+      result.current.fitToScreen();
+    });
+    expect(result.current.transformState.scale).toBeCloseTo(0.46);
+
+    canvas.width = 800;
+    act(() => result.current.refitOnResize());
+    expect(result.current.transformState.scale).toBeCloseTo(0.96);
+
+    act(() => result.current.handleZoomIn());
+    const manuallyZoomed = result.current.transformState;
+    canvas.width = 500;
+    act(() => result.current.refitOnResize());
+    expect(result.current.transformState).toEqual(manuallyZoomed);
+  });
+
+  it('centres a diagram at 100% even when it exceeds the viewport', () => {
+    const canvas = makeCanvas(400, 300);
+    const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
+    act(() => {
+      result.current.diagramSizeRef.current = { w: 800, h: 500 };
+      result.current.fitToScreen();
+      result.current.zoomToActualSize();
+    });
+    expect(result.current.transformState).toEqual({ x: -200, y: -100, scale: 1 });
   });
 });

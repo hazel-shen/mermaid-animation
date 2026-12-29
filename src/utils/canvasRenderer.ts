@@ -2,6 +2,7 @@ import type { DiagramNode, DiagramEdge, SeqLabel, Transform } from '../types';
 import { Particle } from './particle';
 import { getLuminance, getAlpha } from './colorUtils';
 import { drawClassNode } from './drawClassNode';
+import { drawTextBlock } from './drawTextBlock';
 import { drawEdge } from './drawEdge';
 import { drawParticles } from './drawParticles';
 import type { ParticleShape } from './drawParticles';
@@ -141,6 +142,12 @@ const drawNodeLabel = (
 ) => {
   const isDarkBg = getLuminance(node.color) < 0.35;
   ctx.fillStyle = node.labelColor ?? (isDarkBg ? '#f1f5f9' : '#1e293b');
+  if (node.labelLayout) {
+    const { x: labelX, y: labelY, fontSize, fontFamily, bold } = node.labelLayout;
+    ctx.font = `${bold ? 'bold ' : ''}${fontSize}px ${fontFamily}`;
+    drawTextBlock(ctx, node.labelLayout, labelX, labelY);
+    return;
+  }
   const lines = label.split('\n');
   const lh = 16;
   const totalH = lines.length * lh;
@@ -216,13 +223,21 @@ const drawNodeLabel = (
     // roundRect / stadium / subroutine / cylinder / default: word-wrap
     const PAD_X = shape === 'stadium' ? height / 2 + 8 : 12;
     const maxW = width - PAD_X * 2;
-    ctx.font = 'bold 14px Red Hat Text';
-
     const wrappedLines: { text: string; bold: boolean }[] = [];
     for (const srcLine of lines) {
       const isBold = isDarkBg || (srcLine.startsWith('**') && srcLine.endsWith('**'));
       const cleanLine = (srcLine.startsWith('**') && srcLine.endsWith('**'))
         ? srcLine.slice(2, -2) : srcLine;
+
+      // Give short labels a larger type size when the existing node has room.
+      if (lines.length === 1 && height >= 22) {
+        ctx.font = `${isBold ? 'bold ' : ''}16px Red Hat Text, sans-serif`;
+        if (ctx.measureText(cleanLine).width <= maxW) {
+          ctx.fillText(cleanLine, x, y);
+          return;
+        }
+      }
+
       ctx.font = isBold ? 'bold 14px Red Hat Text' : '13px Red Hat Text';
 
       if (ctx.measureText(cleanLine).width <= maxW) {
@@ -677,7 +692,9 @@ export const drawNode = (
   ctx.textBaseline = 'middle';
 
   if (node.type === 'cluster') {
-    if (shape === 'roundRect' && label) {
+    if (node.labelLayout) {
+      drawNodeLabel(ctx, node, label, shape, x, y, width, height);
+    } else if (shape === 'roundRect' && label) {
       // State composite cluster: tinted header band + divider line + centred label
       const HEADER_H = 24;
       const r = 16;
@@ -1004,7 +1021,7 @@ export const renderFrame = (
         ? `rgba(42,42,62,${getAlpha(lbl.bgColor)})`
         : lbl.bgColor;
       lbl = { ...lbl, bgColor };
-      ctx.font = `${lbl.bold ? 'bold ' : ''}${lbl.fontSize}px Red Hat Text, sans-serif`;
+      ctx.font = `${lbl.bold ? 'bold ' : ''}${lbl.fontSize}px ${lbl.textBlock?.fontFamily ?? 'Red Hat Text, sans-serif'}`;
       ctx.textAlign = lbl.align;
       ctx.textBaseline = 'middle';
 
@@ -1078,9 +1095,12 @@ export const renderFrame = (
       }
 
       if (lbl.bgColor) {
-        const metrics = ctx.measureText(lbl.text);
-        const tw = metrics.width;
-        const th = lbl.fontSize;
+        const tw = lbl.textBlock
+          ? lbl.textBlock.lines.reduce((width, line) => Math.max(width, ctx.measureText(line).width), 0)
+          : ctx.measureText(lbl.text).width;
+        const th = lbl.textBlock
+          ? lbl.fontSize + (lbl.textBlock.lines.length - 1) * lbl.textBlock.lineHeight
+          : lbl.fontSize;
         const padX = 6, padY = 3;
         let bx = lbl.x;
         if (lbl.align === 'center') bx -= tw / 2;
@@ -1092,7 +1112,8 @@ export const renderFrame = (
       }
 
       ctx.fillStyle = (isDarkMode && getLuminance(lbl.color) < 0.2) ? '#e2e8f0' : lbl.color;
-      ctx.fillText(lbl.text, lbl.x, lbl.y);
+      if (lbl.textBlock) drawTextBlock(ctx, lbl.textBlock, lbl.x, lbl.y);
+      else ctx.fillText(lbl.text, lbl.x, lbl.y);
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

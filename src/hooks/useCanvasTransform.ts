@@ -8,6 +8,8 @@ interface UseCanvasTransformReturn {
   diagramSizeRef: React.MutableRefObject<{ w: number; h: number }>;
   canvasToWorld: (cx: number, cy: number) => { x: number; y: number };
   fitToScreen: () => void;
+  zoomToActualSize: () => void;
+  refitOnResize: () => void;
   handleZoomIn: () => void;
   handleZoomOut: () => void;
   handleMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
@@ -18,17 +20,14 @@ interface UseCanvasTransformReturn {
   handleTouchStart: (e: TouchEvent) => void;
   handleTouchMove: (e: TouchEvent) => void;
   handleTouchEnd: () => void;
-  applyViewBox: (
-    viewBox: { x: number; y: number; width: number; height: number },
-    canvasRef: React.RefObject<HTMLCanvasElement | null>,
-    canvasContainerRef: React.RefObject<HTMLDivElement>
-  ) => void;
+  applyViewBox: (viewBox: { x: number; y: number; width: number; height: number }) => void;
 }
 
 export const useCanvasTransform = (
   canvasRef: React.RefObject<HTMLCanvasElement | null>
 ): UseCanvasTransformReturn => {
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 });
+  const fittedTransformRef = useRef<Transform | null>(null);
   const [transformState, setTransformState] = useState<Transform>({ x: 0, y: 0, scale: 1 });
   const diagramSizeRef = useRef({ w: 0, h: 0 });
   const isPanningRef = useRef(false);
@@ -42,52 +41,37 @@ export const useCanvasTransform = (
     return { x: wx, y: wy };
   }, [canvasRef]);
 
-  const applyViewBox = useCallback((
-    viewBox: { x: number; y: number; width: number; height: number },
-    canvasRef: React.RefObject<HTMLCanvasElement | null>,
-    canvasContainerRef: React.RefObject<HTMLDivElement>
-  ) => {
-    if (!canvasRef.current || !canvasContainerRef.current) return;
-    const dpr = window.devicePixelRatio || 1;
-    const containerW = canvasContainerRef.current.clientWidth;
-    const containerH = canvasContainerRef.current.clientHeight;
-    canvasRef.current.width  = Math.round(containerW * dpr);
-    canvasRef.current.height = Math.round(containerH * dpr);
-    canvasRef.current.style.width  = `${containerW}px`;
-    canvasRef.current.style.height = `${containerH}px`;
-    (canvasRef.current as any).viewBoxOffset = { x: -viewBox.x, y: -viewBox.y };
-
-    const dw = viewBox.width;
-    const dh = viewBox.height;
-    diagramSizeRef.current = { w: dw, h: dh };
-
-    const padding = 32;
-    const scaleX = (containerW - padding) / dw;
-    const scaleY = (containerH - padding) / dh;
-    const fitScale = Math.min(scaleX, scaleY, 2);
-    const fitX = (containerW - dw * fitScale) / 2;
-    const fitY = (containerH - dh * fitScale) / 2;
-    transformRef.current = { x: fitX, y: fitY, scale: fitScale };
-    setTransformState({ x: fitX, y: fitY, scale: fitScale });
-  }, []);
-
-  const fitToScreen = useCallback(() => {
+  const centerDiagram = useCallback((targetScale?: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const { w: dw, h: dh } = diagramSizeRef.current;
-    if (!dw || !dh) return;
+    const { w, h } = diagramSizeRef.current;
+    if (!canvas || w <= 0 || h <= 0) return;
     const dpr = window.devicePixelRatio || 1;
     const cw = canvas.width / dpr;
     const ch = canvas.height / dpr;
-    const padding = 48;
-    const scaleX = (cw - padding) / dw;
-    const scaleY = (ch - padding) / dh;
-    const fitScale = Math.min(scaleX, scaleY, 2);
-    const fitX = (cw - dw * fitScale) / 2;
-    const fitY = (ch - dh * fitScale) / 2;
-    transformRef.current = { x: fitX, y: fitY, scale: fitScale };
-    setTransformState({ x: fitX, y: fitY, scale: fitScale });
+    if (cw <= 0 || ch <= 0) return;
+    const padding = Math.min(32, cw / 2, ch / 2);
+    const scale = targetScale ?? Math.min((cw - padding) / w, (ch - padding) / h, 2);
+    const transform = { x: (cw - w * scale) / 2, y: (ch - h * scale) / 2, scale };
+    transformRef.current = transform;
+    fittedTransformRef.current = targetScale === undefined ? transform : null;
+    setTransformState(transform);
   }, [canvasRef]);
+
+  const fitToScreen = useCallback(() => centerDiagram(), [centerDiagram]);
+  const zoomToActualSize = useCallback(() => centerDiagram(1), [centerDiagram]);
+  const refitOnResize = useCallback(() => {
+    // Manual zoom and pan replace the fitted transform.
+    if (transformRef.current === fittedTransformRef.current) fitToScreen();
+  }, [fitToScreen]);
+
+  const applyViewBox = useCallback((viewBox: { x: number; y: number; width: number; height: number }) => {
+    const canvas = canvasRef.current as (HTMLCanvasElement & { viewBoxOffset?: { x: number; y: number } }) | null;
+    if (!canvas) return;
+    canvas.viewBoxOffset = { x: -viewBox.x, y: -viewBox.y };
+
+    diagramSizeRef.current = { w: viewBox.width, h: viewBox.height };
+    fitToScreen();
+  }, [canvasRef, fitToScreen]);
 
   const handleZoomIn = useCallback(() => {
     const canvas = canvasRef.current;
@@ -256,6 +240,8 @@ export const useCanvasTransform = (
     diagramSizeRef,
     canvasToWorld,
     fitToScreen,
+    zoomToActualSize,
+    refitOnResize,
     handleZoomIn,
     handleZoomOut,
     handleMouseDown,
@@ -273,7 +259,8 @@ export const useCanvasTransform = (
 // Hook to sync canvas buffer size to container
 export const useCanvasResize = (
   canvasRef: React.RefObject<HTMLCanvasElement | null>,
-  containerRef: React.RefObject<HTMLDivElement>
+  containerRef: React.RefObject<HTMLDivElement>,
+  onResize: () => void
 ) => {
   useEffect(() => {
     const container = containerRef.current;
@@ -292,6 +279,7 @@ export const useCanvasResize = (
         canvas.height = bh;
         canvas.style.width  = `${w}px`;
         canvas.style.height = `${h}px`;
+        onResize();
       }
     };
 
@@ -299,5 +287,5 @@ export const useCanvasResize = (
     const ro = new ResizeObserver(resizeCanvas);
     ro.observe(container);
     return () => ro.disconnect();
-  }, [canvasRef, containerRef]);
+  }, [canvasRef, containerRef, onResize]);
 };

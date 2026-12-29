@@ -69,6 +69,18 @@ describe('parseSequenceMessageLabels', () => {
     expect(labels[0].y).toBe(56.5);
   });
 
+  it('uses the SVG font size for the label and the em offset', () => {
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.classList.add('messageText');
+    text.setAttribute('y', '50');
+    text.setAttribute('dy', '1em');
+    text.style.fontSize = '16px';
+    text.textContent = 'Message';
+    svgElement.appendChild(text);
+
+    expect(parseSequenceMessageLabels(svgElement)[0]).toMatchObject({ fontSize: 16, y: 58 });
+  });
+
   it('should skip labels with empty text', () => {
     const text1 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     text1.classList.add('messageText');

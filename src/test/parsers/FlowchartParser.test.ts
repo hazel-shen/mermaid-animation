@@ -686,6 +686,30 @@ describe('parseFlowchartEdgeLabels', () => {
     expect(parseFlowchartEdgeLabels(svgElement)).toHaveLength(0);
   });
 
+  it('keeps the SVG font size and wrapped rows at the translated label position', () => {
+    const g = el('g');
+    g.classList.add('edgeLabel');
+    g.setAttribute('transform', 'translate(80, 30)');
+    const text = el<SVGTextElement>('text');
+    text.style.fontSize = '22px';
+    text.style.lineHeight = '26px';
+    text.getBBox = () => mockBBox(-20, -26, 40, 52);
+    for (const line of ['南北向', 'Ingress']) {
+      const row = el('tspan');
+      row.textContent = line;
+      text.appendChild(row);
+    }
+    g.appendChild(text);
+    svgElement.appendChild(g);
+
+    expect(parseFlowchartEdgeLabels(svgElement)[0]).toMatchObject({
+      x: 80,
+      y: 30,
+      fontSize: 22,
+      textBlock: { lines: ['南北向', 'Ingress'], lineHeight: 26 },
+    });
+  });
+
   it('skips g.edgeLabel when CTM is unavailable (jsdom returns null)', () => {
     // jsdom does not implement getCTM() → returns null → label is skipped
     const g = el('g'); g.classList.add('edgeLabel');

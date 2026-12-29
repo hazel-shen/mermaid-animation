@@ -9,7 +9,11 @@
  */
 import type { DiagramNode, DiagramEdge, ClassLine, SeqLabel, ArrowMarker } from '../types';
 import { getCumulativeTransform } from './svgUtils';
+import { readSvgTextLayout } from './svgTextLayout';
 import { extractComputedColors, rectCenter, nextId, applyTranslateToPathD } from '../utils/parser-base';
+
+const readClassTextLayout = (box: SVGGraphicsElement | null, text: string, svgElement: SVGSVGElement) =>
+  readSvgTextLayout(box, box?.querySelector('.nodeLabel, .edgeLabel') ?? box, text, svgElement);
 
 /**
  * Extracts visible text from the first foreignObject found in `root`.
@@ -77,29 +81,48 @@ export const parseClassNodes = (svgElement: SVGSVGElement, isPremium: boolean): 
 
       // classLines from v11 group structure
       const classLines: ClassLine[] = [];
-      const getGroupItems = (selector: string): string[] =>
-        Array.from(g.querySelectorAll<SVGForeignObjectElement>(`${selector} foreignObject`))
-          .map(fo => fo.textContent?.trim() || '')
-          .filter(t => t.length > 0);
+      const getGroupItems = (selector: string): ClassLine[] =>
+        Array.from(g.querySelectorAll<SVGGraphicsElement>(`${selector} :is(foreignObject, text)`))
+          .flatMap(box => {
+            const text = box.textContent?.trim();
+            if (!text) return [];
+            const layout = readClassTextLayout(box, text, svgElement);
+            return [{ text, ...(layout && { layout }) }];
+          });
 
+      const annotations = getGroupItems('g.annotation-group');
       const titleItems = getGroupItems('g.label-group');
       const memberItems = getGroupItems('g.members-group');
       const methodItems = getGroupItems('g.methods-group');
+      const dividers = g.querySelectorAll<SVGGElement>(':scope > g.divider');
+      const dividerLine = (divider: SVGGElement | undefined): ClassLine => {
+        const line: ClassLine = { text: '', divider: true };
+        if (divider?.getBBox) {
+          const bounds = divider.getBBox();
+          line.dividerY = getCumulativeTransform(divider, svgElement).y + bounds.y + bounds.height / 2;
+        }
+        return line;
+      };
 
       if (isNoteNode && titleItems.length === 0 && memberItems.length === 0 && methodItems.length === 0) {
-        // Note nodes keep their text in a foreignObject (not inside group elements).
-        // Use innerHTML → temp div to cross the SVG/HTML namespace boundary reliably.
-        const noteText = extractForeignObjectText(g);
-        if (noteText) classLines.push({ text: noteText, bold: true });
+        const box = g.querySelector<SVGGraphicsElement>('foreignObject, text');
+        const noteText = box?.localName === 'foreignObject'
+          ? extractForeignObjectText(g)
+          : box?.textContent?.trim();
+        if (noteText) {
+          const layout = readClassTextLayout(box, noteText, svgElement);
+          classLines.push({ text: noteText, bold: true, ...(layout && { layout }) });
+        }
       } else {
-        titleItems.forEach((t, i) => classLines.push({ text: t, bold: i === 0 }));
-        classLines.push({ text: '', divider: true });
-        memberItems.forEach(t => classLines.push({ text: t }));
-        classLines.push({ text: '', divider: true });
-        methodItems.forEach(t => classLines.push({ text: t }));
+        classLines.push(...annotations);
+        titleItems.forEach((item, i) => classLines.push({ ...item, bold: i === 0 }));
+        classLines.push(dividerLine(dividers[0]));
+        classLines.push(...memberItems);
+        classLines.push(dividerLine(dividers[1]));
+        classLines.push(...methodItems);
       }
 
-      const label = classLines.find(l => l.bold)?.text || titleItems[0] || '';
+      const label = classLines.find(l => l.bold)?.text || '';
       const nodeId = g.id || nextId('class-v11');
       if (!seenIds.has(nodeId)) {
         seenIds.add(nodeId);
@@ -426,23 +449,22 @@ export const parseClassEdgeLabels = (svgElement: SVGSVGElement, isPremium: boole
     const ly = parseFloat(m[2]);
 
     // Get text from the first non-empty foreignObject inside this label
-    const fo = g.querySelector<SVGForeignObjectElement>('foreignObject[width]');
-    if (!fo) return;
-    const w = parseFloat(fo.getAttribute('width') || '0');
-    if (w <= 0) return;
-    const text = fo.textContent?.trim() || '';
+    const box = g.querySelector<SVGGraphicsElement>('foreignObject[width], text');
+    if (!box || (box.localName === 'foreignObject' && !(Number(box.getAttribute('width')) > 0))) return;
+    const text = box.textContent?.trim() || '';
     if (!text) return;
 
-    // The foreignObject has its own transform="translate(-w/2, -h/2)" to centre it
+    const layout = readClassTextLayout(box, text, svgElement);
     labels.push({
       text,
-      x: lx,
-      y: ly - 6,   // nudge slightly above the midpoint
-      fontSize: 11,
-      bold: false,
+      x: layout?.x ?? lx,
+      y: layout?.y ?? ly - 6,
+      fontSize: layout?.fontSize ?? 11,
+      bold: layout?.bold ?? false,
       color: textColor,
       align: 'center',
       bgColor,
+      ...(layout && { textBlock: layout }),
     });
   });
 
@@ -458,15 +480,18 @@ export const parseClassEdgeLabels = (svgElement: SVGSVGElement, isPremium: boole
     const text = g.textContent?.trim() || '';
     if (!text) return;
 
+    const layout = readClassTextLayout(g.querySelector('foreignObject, text'), text, svgElement);
+    const { x: tx, y: ty } = getCumulativeTransform(g, svgElement);
     labels.push({
       text,
-      x: lx,
-      y: ly,
-      fontSize: 10,
-      bold: false,
+      x: layout ? tx : lx,
+      y: layout ? ty : ly,
+      fontSize: layout?.fontSize ?? 10,
+      bold: layout?.bold ?? false,
       color: cardColor,
       align: 'center',
       bgColor,
+      ...(layout && { textBlock: layout }),
     });
   });
 

@@ -283,6 +283,7 @@ export const parseSequenceMessageLabels = (svgElement: SVGSVGElement): SeqLabel[
   svgElement.querySelectorAll<SVGTextElement>('text.messageText').forEach(el => {
     const text = el.textContent?.trim() || '';
     if (!text) return;
+    const fontSize = parseFloat(window.getComputedStyle(el).fontSize) || 13;
 
     // Use getBBox() to get the actual rendered bounding box of the text element,
     // then apply the element's CTM to convert to SVG root coordinates.
@@ -299,8 +300,10 @@ export const parseSequenceMessageLabels = (svgElement: SVGSVGElement): SeqLabel[
         const bboxCenterY = bbox.y + bbox.height / 2;
         const cx = m.a * bboxCenterX + m.c * bboxCenterY + m.e;
         const cy = m.b * bboxCenterX + m.d * bboxCenterY + m.f;
-        const fontSize = 13;
-        labels.push({ x: cx, y: cy, text, fontSize, bold: false, color: '#333', align: 'center' });
+        labels.push({
+          x: cx, y: cy, text, fontSize: fontSize * Math.hypot(m.c, m.d),
+          bold: false, color: '#333', align: 'center',
+        });
         return;
       }
     } catch {
@@ -314,9 +317,8 @@ export const parseSequenceMessageLabels = (svgElement: SVGSVGElement): SeqLabel[
     // dy may be '1em' — use computed style to get actual pixel value
     const dyAttr = el.getAttribute('dy') || '0';
     const dyPx = dyAttr.endsWith('em')
-      ? parseFloat(dyAttr) * 13
+      ? parseFloat(dyAttr) * fontSize
       : parseFloat(dyAttr);
-    const fontSize = 13;
     labels.push({ x, y: y + dyPx - fontSize / 2, text, fontSize, bold: false, color: '#333', align: 'center' });
   });
   return labels;

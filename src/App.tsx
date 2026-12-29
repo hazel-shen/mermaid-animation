@@ -62,6 +62,8 @@ const CanvasDiagram = () => {
     transformState,
     diagramSizeRef,
     fitToScreen,
+    zoomToActualSize,
+    refitOnResize,
     handleZoomIn,
     handleZoomOut,
     handleMouseDown,
@@ -79,12 +81,12 @@ const CanvasDiagram = () => {
   const { editorWidth, isResizingRef, handleResizeStart } = useEditorResize(320);
 
   // Keep canvas buffer synced to container size
-  useCanvasResize(canvasRef, canvasContainerRef as React.RefObject<HTMLDivElement>);
+  useCanvasResize(canvasRef, canvasContainerRef as React.RefObject<HTMLDivElement>, refitOnResize);
 
   // Apply viewBox whenever a new diagram is parsed
   useEffect(() => {
     if (viewBox) {
-      applyViewBox(viewBox, canvasRef, canvasContainerRef as React.RefObject<HTMLDivElement>);
+      applyViewBox(viewBox);
     }
   }, [viewBox, applyViewBox]);
 
@@ -248,7 +250,7 @@ const CanvasDiagram = () => {
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           onFit={fitToScreen}
-          onReset={fitToScreen}
+          onActualSize={zoomToActualSize}
         />
       </div>
 
@@ -258,6 +260,7 @@ const CanvasDiagram = () => {
         isControlBarOpen={isControlBarOpen}
         onToggleEditor={() => setIsEditorOpen(v => !v)}
         onFit={fitToScreen}
+        onActualSize={zoomToActualSize}
         onToggleDrawer={() => setIsControlBarOpen(v => !v)}
       />
     </div>

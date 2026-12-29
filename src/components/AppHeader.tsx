@@ -84,7 +84,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <button
           onClick={() => setHeaderOpen(true)}
           title={t('header.expandControls')}
-          className="hidden md:flex fixed top-3 right-3 z-50 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-white/70 backdrop-blur border border-gray-200 shadow-md hover:bg-white/90 transition-all"
+          className="[--spacing:0.25rem] hidden md:flex fixed top-3 right-3 z-50 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-white/70 backdrop-blur border border-gray-200 shadow-md hover:bg-white/90 transition-all"
         >
           <ChevronDown size={13} />
           {t('header.expandControls')}
@@ -92,11 +92,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       )}
 
       {/* Full header bar */}
-      <header className={`border-b border-gray-200 bg-white/90 backdrop-blur sticky top-0 z-50 min-w-0 transition-all duration-200 ${
+      <header className={`[--spacing:0.25rem] border-b border-gray-200 bg-white/90 backdrop-blur sticky top-0 z-50 min-w-0 transition-all duration-200 ${
         headerOpen ? '' : 'md:hidden'
       }`}>
       {/* Full bar — logo | particle controls | action buttons | collapse toggle */}
-      <div className="px-3 py-2 flex items-center gap-2 min-w-0">
+      <div className="px-3 py-2 flex flex-wrap items-center gap-2 min-w-0">
 
         {/* Logo + title */}
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -147,7 +147,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </div>
 
         {/* Particle controls + action buttons — desktop */}
-        <div className="hidden md:flex items-center gap-2 min-w-0 flex-1">
+        <div className="hidden md:flex flex-wrap items-center gap-2 min-w-0 grow">
 
           {/* Particle controls */}
           <div className="flex items-center gap-3 pl-3 ml-1 border-l border-gray-200 flex-shrink-0">

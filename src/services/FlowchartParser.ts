@@ -1,5 +1,6 @@
 import type { DiagramNode, DiagramEdge, EdgeType, SeqLabel } from '../types';
 import { getCumulativeTransform } from './svgUtils';
+import { readSvgTextLayout } from './svgTextLayout';
 import { lineToPathD, extractEdgeStyle, nextId, applyTranslateToPathD } from '../utils/parser-base';
 import { hexToRgba } from '../utils/colorUtils';
 
@@ -57,7 +58,7 @@ export const parseFlowchartNodes = (svgElement: SVGSVGElement, isPremium: boolea
 
     // Read text color from classDef (Mermaid applies it to <text> or <span> inside foreignObject).
     let labelColor: string | undefined;
-    const textEl = g.querySelector('text, foreignObject span, foreignObject div');
+    const textEl = g.querySelector('text, foreignObject .nodeLabel') ?? g.querySelector('foreignObject div');
     if (textEl) {
       const textStyle = window.getComputedStyle(textEl);
       const tc = textStyle.color || textStyle.fill;
@@ -215,7 +216,8 @@ export const parseFlowchartNodes = (svgElement: SVGSVGElement, isPremium: boolea
     if (width > 0 && height > 0) {
       const nodeId = g.id || nextId('node');
       if (!extractedNodes.some(n => n.id === nodeId)) {
-        extractedNodes.push({ id: nodeId, label, type, x: finalX, y: finalY, width, height, color, stroke, shape, labelColor, preserveColor: hasInlineStyle || undefined });
+        const labelLayout = readSvgTextLayout(foreignObject ?? textElement, textEl, label, svgElement);
+        extractedNodes.push({ id: nodeId, label, type, x: finalX, y: finalY, width, height, color, stroke, shape, labelColor, labelLayout, preserveColor: hasInlineStyle || undefined });
       }
     }
   });
@@ -418,16 +420,20 @@ export const parseFlowchartEdgeLabels = (svgElement: SVGSVGElement): SeqLabel[] 
   const labels: SeqLabel[] = [];
 
   svgElement.querySelectorAll<SVGGElement>('g.edgeLabel').forEach(g => {
-    // Text may be in a <text> or inside a <foreignObject> div
-    let text = '';
-    const fo = g.querySelector('foreignObject');
-    if (fo) {
-      text = (fo.textContent || '').trim();
-    } else {
-      const txt = g.querySelector('text');
-      if (txt) text = (txt.textContent || '').trim();
-    }
+    const box = g.querySelector<SVGGraphicsElement>('foreignObject, text');
+    const text = box?.textContent?.trim();
     if (!text) return;
+
+    const textEl = box?.querySelector('.edgeLabel') ?? box;
+    const layout = readSvgTextLayout(box, textEl, text, svgElement);
+    if (layout) {
+      const { x, y, fontSize, bold, lines, lineHeight, fontFamily } = layout;
+      labels.push({
+        x, y, text, fontSize, bold, color: '#374151', align: 'center', bgColor: '#ffffff',
+        textBlock: { lines, lineHeight, fontFamily },
+      });
+      return;
+    }
 
     try {
       const bbox = (g as SVGGraphicsElement).getBBox();
