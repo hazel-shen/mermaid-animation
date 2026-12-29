@@ -47,7 +47,7 @@
     "zoomIn": "拡大",
     "zoomOut": "縮小",
     "fit": "画面に合わせる",
-    "reset": "リセット"
+    "actualSize": "100% で表示"
   },
   "drawer": {
     "particleSettings": "パーティクル設定",

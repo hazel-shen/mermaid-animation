@@ -18,7 +18,7 @@ interface CanvasViewProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
-  onReset: () => void;
+  onActualSize: () => void;
 }
 
 export const CanvasView: React.FC<CanvasViewProps> = ({
@@ -35,7 +35,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
   onZoomIn,
   onZoomOut,
   onFit,
-  onReset,
+  onActualSize,
 }) => {
   const { t } = useTranslation();
 
@@ -77,7 +77,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
           onZoomIn={onZoomIn}
           onZoomOut={onZoomOut}
           onFit={onFit}
-          onReset={onReset}
+          onActualSize={onActualSize}
         />
       </div>
     </div>

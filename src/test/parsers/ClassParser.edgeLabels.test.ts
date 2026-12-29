@@ -44,6 +44,27 @@ describe('parseClassEdgeLabels', () => {
     expect(labels[0].align).toBe('center');
   });
 
+  it('uses the SVG label position and font for a measured relationship name', () => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.classList.add('edgeLabel');
+    g.setAttribute('transform', 'translate(100, 50)');
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('transform', 'translate(5, 4)');
+    text.style.fontSize = '16px';
+    text.style.fontFamily = 'sans-serif';
+    text.textContent = 'extends';
+    text.getBBox = () => new DOMRect(-20, -10, 40, 20);
+    g.appendChild(text);
+    svgElement.appendChild(g);
+
+    expect(parseClassEdgeLabels(svgElement, false)[0]).toMatchObject({
+      x: 105,
+      y: 54,
+      fontSize: 16,
+      textBlock: { lines: ['extends'], fontFamily: 'sans-serif' },
+    });
+  });
+
   it('should skip g.edgeLabel without transform attribute', () => {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.classList.add('edgeLabel');

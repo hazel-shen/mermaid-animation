@@ -48,7 +48,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
   return (
     <div
       className={`
-        flex-shrink-0 flex flex-col relative
+        [--spacing:0.25rem] flex-shrink-0 flex flex-col relative
         ${isOpen
           ? 'h-[40vh] lg:h-auto border-b lg:border-b-0 lg:border-r border-slate-700'
           : 'h-0 lg:h-auto overflow-hidden lg:overflow-visible border-b-0 lg:border-r border-slate-700'
@@ -60,7 +60,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       }}
     >
       {/* Header bar */}
-      <div className="px-3 py-2.5 text-sm font-bold flex justify-between items-center flex-shrink-0 min-w-0"
+      <div className={`min-h-8 text-sm font-bold flex justify-between items-center flex-shrink-0 min-w-0 ${isOpen ? 'px-3 py-2.5' : ''}`}
         style={{ background: '#16162a', borderBottom: '1px solid #3a3a5e', color: '#ffffff' }}>
         {isOpen ? (
           <>
@@ -105,13 +105,13 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       {isOpen && (
         <div className="px-2 py-1.5 flex-shrink-0 flex items-center gap-1.5"
           style={{ borderBottom: '1px solid #3a3a5e' }}>
-          <span className="text-[10px] font-bold uppercase tracking-wide whitespace-nowrap" style={{ color: '#8888bb' }}>{t('editor.samples')}</span>
+          <span className="text-xs font-bold uppercase tracking-wide whitespace-nowrap" style={{ color: '#a0a0cc' }}>{t('editor.samples')}</span>
           <div className="relative flex-1 min-w-0">
             <select
               value={selectedSample}
               onChange={handleSelect}
-              className="w-full appearance-none rounded font-medium pl-2 pr-6 py-1 focus:outline-none cursor-pointer"
-              style={{ background: '#2a2a3e', border: '1px solid #4a4a6e', color: '#ffffff', fontSize: '14px' }}
+              className="w-full appearance-none rounded text-sm font-medium pl-2 pr-6 py-1 focus:outline-none cursor-pointer"
+              style={{ background: '#2a2a3e', border: '1px solid #4a4a6e', color: '#ffffff' }}
             >
               {samples.map(s => (
                 <option key={s.value} value={s.value}>{s.label}</option>
@@ -128,12 +128,12 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           <textarea
             value={code}
             onChange={e => onCodeChange(e.target.value)}
-            className="flex-1 p-4 font-mono text-sm resize-none focus:outline-none"
+            className="flex-1 min-h-0 p-4 font-mono text-base/relaxed resize-none focus:outline-none"
             style={{ background: '#1e1e2e', color: '#cdd6f4', caretColor: '#89b4fa' }}
             spellCheck={false}
           />
           {error && (
-            <div className="p-3 text-xs font-mono whitespace-pre-line" style={{ background: '#2a1a1a', color: '#f38ba8', borderTop: '1px solid #4a2a2a' }}>
+            <div className="p-3 text-sm font-mono whitespace-pre-line" style={{ background: '#2a1a1a', color: '#f38ba8', borderTop: '1px solid #4a2a2a' }}>
               ⚠️ {parserErrorToText(error, t)}
             </div>
           )}
@@ -144,7 +144,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
       {isDesktop && isOpen && (
         <div
           onMouseDown={onResizeStart}
-          className="absolute top-0 right-0 w-1 h-full cursor-col-resize z-30 group"
+          className="absolute top-0 right-0 w-2 h-full cursor-col-resize z-30 group"
           title={t('editor.resizeHandle')}
         >
           <div className="absolute inset-y-0 right-0 w-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150 rounded-full"

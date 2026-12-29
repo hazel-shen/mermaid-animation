@@ -93,6 +93,30 @@ describe('drawClassNode', () => {
     drawClassNode(ctx, node, node.color, node.stroke);
     expect((ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(1);
   });
+
+  it('draws measured member lines and dividers at the positions reserved by the SVG', () => {
+    const ctx = makeCtx();
+    const node = makeNode({
+      classLines: [
+        { divider: true, dividerY: 72 },
+        {
+          text: '+findByAccount(accountId)',
+          layout: {
+            lines: ['+findByAccount(', 'accountId)'],
+            x: 110, y: 104, fontSize: 18, lineHeight: 21, fontFamily: 'sans-serif', bold: false,
+          },
+        },
+      ],
+    });
+
+    drawClassNode(ctx, node, node.color, node.stroke);
+
+    expect(ctx.moveTo).toHaveBeenCalledWith(21.5, 72);
+    expect(ctx.lineTo).toHaveBeenCalledWith(178.5, 72);
+    expect(ctx.font).toBe('18px sans-serif');
+    expect(ctx.fillText).toHaveBeenNthCalledWith(1, '+findByAccount(', 110, 93.5);
+    expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'accountId)', 110, 114.5);
+  });
 });
 
 // ── drawClassNode — erAttr rows ───────────────────────────────────────────────

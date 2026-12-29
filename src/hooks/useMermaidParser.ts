@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { DiagramNode, DiagramEdge, SeqLabel } from '../types';
 import { getDiagramType } from '../services/diagramTypes';
 import type { DiagramType } from '../services/diagramTypes';
+import { getMermaid, renderMermaid } from '../services/mermaidRuntime';
 import { classifyMermaidError } from '../utils/parserError';
 import type { ParserError } from '../utils/parserError';
 
@@ -57,38 +58,38 @@ export const useMermaidParser = (
   const [viewBox, setViewBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
   const isPremiumRef = useRef(isPremium);
+  const renderRequest = useRef(0);
   useEffect(() => { isPremiumRef.current = isPremium; }, [isPremium]);
 
   // 1. Load Mermaid script
   useEffect(() => {
-    if ((window as any).mermaid) {
-      initializeMermaid();
+    if (getMermaid()) {
+      onMermaidLoaded();
       return;
     }
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11.13.0/dist/mermaid.min.js';
-    script.onload = initializeMermaid;
-    script.onerror = () => setError({ kind: 'load-failed' });
+    script.onload = onMermaidLoaded;
+    script.onerror = onMermaidLoadError;
     document.body.appendChild(script);
+    return () => script.remove();
 
-    function initializeMermaid() {
-      try {
-        (window as any).mermaid.initialize({
-          startOnLoad: false,
-          theme: 'base',
-          securityLevel: 'loose',
-          flowchart: { htmlLabels: true, curve: 'basis' },
-          sequence: { useMaxWidth: false },
-        });
-        setMermaidReady(true);
-        setIsLoading(false);
-      } catch (e) {
-        console.warn("Mermaid Init Error", e);
+    function onMermaidLoaded() {
+      if (!getMermaid()) {
+        onMermaidLoadError();
+        return;
       }
+      setMermaidReady(true);
+      setIsLoading(false);
+    }
+
+    function onMermaidLoadError() {
+      setError({ kind: 'load-failed' });
+      setIsLoading(false);
     }
   }, []);
 
-  const extractDataFromSVG = useCallback((svgElement: SVGSVGElement, type: DiagramType) => {
+  const extractDataFromSVG = useCallback((svgElement: SVGSVGElement, type: DiagramType, useRoutedStateEdges: boolean) => {
     const vb = svgElement.viewBox.baseVal;
 
     let extractedNodes: DiagramNode[];
@@ -140,7 +141,10 @@ export const useMermaidParser = (
           if (extractedNodes.length === 0) extractedNodes = gen.nodes;
           extractedEdges = gen.edges;
         }
-        extractedEdges = snapStateEdgesToNodes(extractedEdges, extractedNodes);
+        // ELK has already positioned each route on its assigned node port.
+        extractedEdges = useRoutedStateEdges
+          ? extractedEdges.map(edge => ({ ...edge, noSnap: true }))
+          : snapStateEdgesToNodes(extractedEdges, extractedNodes);
         break;
       }
 
@@ -280,7 +284,9 @@ export const useMermaidParser = (
   }, []);
 
   const renderMermaidToData = useCallback(async () => {
-    if (!mermaidReady || !hiddenContainerRef.current) return;
+    const mermaid = getMermaid();
+    if (!mermaidReady || !mermaid || !hiddenContainerRef.current) return;
+    const request = ++renderRequest.current;
     if (!code || !code.trim()) {
       setError({ kind: 'empty-code' });
       setIsLoading(false);
@@ -301,25 +307,26 @@ export const useMermaidParser = (
     }
 
     try {
-      const id = 'mermaid-hidden-' + Math.round(Math.random() * 10000);
-      hiddenContainerRef.current.innerHTML = '';
-
-      const { svg } = await (window as any).mermaid.render(id, code);
+      const id = `mermaid-hidden-${type}-${Math.round(Math.random() * 10000)}`;
+      const { svg, useRoutedStateEdges } = await renderMermaid(mermaid, id, code, type);
+      if (request !== renderRequest.current) return;
 
       if (hiddenContainerRef.current) {
         hiddenContainerRef.current.innerHTML = svg;
         const svgEl = hiddenContainerRef.current.querySelector('svg');
         if (svgEl) {
-          extractDataFromSVG(svgEl as SVGSVGElement, type);
+          extractDataFromSVG(svgEl, type, useRoutedStateEdges);
         } else {
           setError({ kind: 'svg-failed' });
         }
       }
-    } catch (err: any) {
-      console.warn("Mermaid Render Warning:", err.message);
-      setError(classifyMermaidError(err.message));
+    } catch (err) {
+      if (request !== renderRequest.current) return;
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn("Mermaid Render Warning:", message);
+      setError(classifyMermaidError(message));
     } finally {
-      setIsLoading(false);
+      if (request === renderRequest.current) setIsLoading(false);
     }
   }, [code, mermaidReady, hiddenContainerRef, extractDataFromSVG]);
 

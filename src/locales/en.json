@@ -47,7 +47,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Fit to screen",
-    "reset": "Reset"
+    "actualSize": "View at 100%"
   },
   "drawer": {
     "particleSettings": "Particle Settings",

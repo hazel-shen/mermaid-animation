@@ -13,6 +13,8 @@ export type ClassLine = {
   /** true = draw a horizontal divider rule before this line group */
   divider?: boolean;
   bold?: boolean;
+  layout?: LabelLayout;
+  dividerY?: number;
   /** ER attribute columns: type, name, key (PK/FK/etc.) rendered in separate columns */
   erAttr?: { type: string; name: string; key: string };
 };
@@ -24,6 +26,19 @@ export type PieWedge = {
   radius: number;
   startAngle: number;
   endAngle: number;
+};
+
+export type LabelTextBlock = {
+  lines: string[];
+  lineHeight: number;
+  fontFamily: string;
+};
+
+export type LabelLayout = LabelTextBlock & {
+  x: number;
+  y: number;
+  fontSize: number;
+  bold: boolean;
 };
 
 export type DiagramNode = {
@@ -38,6 +53,8 @@ export type DiagramNode = {
   stroke: string;
   /** Explicit label text color from classDef; overrides luminance-based auto-color when set. */
   labelColor?: string;
+  /** Flowchart label position and typography reserved by the SVG layout. */
+  labelLayout?: LabelLayout;
   shape: 'rect' | 'circle' | 'endCircle' | 'diamond' | 'hexagon' | 'cylinder' | 'stadium' | 'subroutine' | 'roundRect' | 'note' | 'pie' | 'forkJoin' | 'mergeCircle' | 'cloud' | 'bang' | 'reverseCircle' | 'highlightRect' | 'actorMan' | 'parallelogram' | 'parallelogramAlt' | 'trapezoid' | 'trapezoidAlt' | 'asymmetric' | 'c4Person';
   /** Sequence-diagram sub-role for rendering-order control. Undefined for all other nodes. */
   nodeKind?: NodeKind;
@@ -134,6 +151,7 @@ export type SeqLabel = {
   align: CanvasTextAlign;
   /** Optional background fill drawn behind the label text (e.g. for class-diagram edge labels). */
   bgColor?: string;
+  textBlock?: LabelTextBlock;
   /** Rotation in radians around (x, y). Text is drawn along the rotated axis starting from that point. */
   rotation?: number;
 };
