@@ -81,7 +81,7 @@ const circleColor = (el: Element, branchIdx: number): string => {
 
 // ─── Nodes ────────────────────────────────────────────────────────────────────
 
-export const parseGitGraphNodes = (svgElement: SVGSVGElement, _isPremium: boolean): DiagramNode[] => {
+export const parseGitGraphNodes: (svgElement: SVGSVGElement, isPremium: boolean) => DiagramNode[] = (svgElement) => {
   const nodes: DiagramNode[] = [];
 
   // ── 0. Pre-collect commit label & tag texts keyed by circle position ────────
@@ -286,7 +286,7 @@ export const parseGitGraphNodes = (svgElement: SVGSVGElement, _isPremium: boolea
 
 // ─── Edges ────────────────────────────────────────────────────────────────────
 
-export const parseGitGraphEdges = (svgElement: SVGSVGElement, _isPremium: boolean): DiagramEdge[] => {
+export const parseGitGraphEdges: (svgElement: SVGSVGElement, isPremium: boolean) => DiagramEdge[] = (svgElement) => {
   const edges: DiagramEdge[] = [];
   const seenD = new Set<string>();
 

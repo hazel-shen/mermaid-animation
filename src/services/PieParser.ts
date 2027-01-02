@@ -136,7 +136,7 @@ export const parsePieNodes = (svgElement: SVGSVGElement): DiagramNode[] => {
 };
 
 /** No particle edges for pie charts. */
-export const parsePieEdges = (_svgElement: SVGSVGElement): DiagramEdge[] => [];
+export const parsePieEdges: (svgElement: SVGSVGElement) => DiagramEdge[] = () => [];
 
 /** Extract title and legend text as SeqLabels. */
 export const parsePieLabels = (svgElement: SVGSVGElement): SeqLabel[] => {

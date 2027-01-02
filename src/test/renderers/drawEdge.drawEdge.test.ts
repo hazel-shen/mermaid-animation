@@ -5,7 +5,7 @@ import type { DiagramEdge, DiagramNode } from '../../types';
 // Path2D is not implemented in jsdom; stub it so new Path2D(d) succeeds.
 beforeAll(() => {
   if (typeof Path2D === 'undefined') {
-    vi.stubGlobal('Path2D', class { constructor(_d: string) {} });
+    vi.stubGlobal('Path2D', class {});
   }
 });
 

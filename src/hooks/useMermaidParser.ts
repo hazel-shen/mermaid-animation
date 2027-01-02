@@ -3,6 +3,8 @@ import type { DiagramNode, DiagramEdge, SeqLabel } from '../types';
 import { getDiagramType } from '../services/diagramTypes';
 import type { DiagramType } from '../services/diagramTypes';
 import { getMermaid, renderMermaid } from '../services/mermaidRuntime';
+import { createParticles } from '../utils/createParticles';
+import type { Particle } from '../utils/particle';
 import { classifyMermaidError } from '../utils/parserError';
 import type { ParserError } from '../utils/parserError';
 
@@ -34,6 +36,7 @@ import { parseGeneric } from '../services/GenericParser';
 interface UseMermaidParserReturn {
   nodes: DiagramNode[];
   edges: DiagramEdge[];
+  particles: Particle[];
   seqLabels: SeqLabel[];
   diagramType: DiagramType;
   isLoading: boolean;
@@ -49,7 +52,10 @@ export const useMermaidParser = (
   hiddenContainerRef: React.RefObject<HTMLDivElement>
 ): UseMermaidParserReturn => {
   const [nodes, setNodes] = useState<DiagramNode[]>([]);
-  const [edges, setEdges] = useState<DiagramEdge[]>([]);
+  const [{ edges, particles }, setEdgeAnimation] = useState<{
+    edges: DiagramEdge[];
+    particles: Particle[];
+  }>({ edges: [], particles: [] });
   const [seqLabels, setSeqLabels] = useState<SeqLabel[]>([]);
   const [diagramType, setDiagramType] = useState<DiagramType>('flowchart');
   const [isLoading, setIsLoading] = useState(true);
@@ -251,7 +257,7 @@ export const useMermaidParser = (
       if (edge.id.startsWith('divider-')) return true;
       // Git lifelines are intentionally horizontal — never filter them out
       if (edge.id.startsWith('git-lifeline')) return true;
-      const m = edge.pathD.match(/M\s*([\d.e+\-]+)\s+([\d.e+\-]+)\s+L\s*([\d.e+\-]+)\s+([\d.e+\-]+)/i);
+      const m = edge.pathD.match(/M\s*([\d.e+-]+)\s+([\d.e+-]+)\s+L\s*([\d.e+-]+)\s+([\d.e+-]+)/i);
       if (m) {
         const dx = Math.abs(parseFloat(m[3]) - parseFloat(m[1]));
         const dy = Math.abs(parseFloat(m[4]) - parseFloat(m[2]));
@@ -259,7 +265,7 @@ export const useMermaidParser = (
       }
       return true;
     });
-    setEdges(cleanedEdges);
+    setEdgeAnimation({ edges: cleanedEdges, particles: createParticles(cleanedEdges) });
 
     // Compute the effective viewBox for initial fit.
     // For gitgraph, expandGitBranchSpacing moves nodes far beyond the original SVG viewBox,
@@ -338,5 +344,5 @@ export const useMermaidParser = (
     }
   }, [code, mermaidReady, renderMermaidToData]);
 
-  return { nodes, edges, seqLabels, diagramType, isLoading, error, mermaidReady, renderMermaidToData, viewBox };
+  return { nodes, edges, particles, seqLabels, diagramType, isLoading, error, mermaidReady, renderMermaidToData, viewBox };
 };

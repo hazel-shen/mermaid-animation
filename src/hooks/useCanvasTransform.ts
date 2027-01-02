@@ -1,6 +1,9 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import type { DiagramNode, Transform } from '../types';
+import type { DiagramCanvas, DiagramNode, Transform } from '../types';
 import { hitTestNode } from '../utils/canvasRenderer';
+
+type CanvasMousePosition = Pick<MouseEvent, 'clientX' | 'clientY'>;
+type CanvasMouseDown = CanvasMousePosition & Pick<MouseEvent, 'button'>;
 
 interface UseCanvasTransformReturn {
   transformRef: React.MutableRefObject<Transform>;
@@ -12,8 +15,8 @@ interface UseCanvasTransformReturn {
   refitOnResize: () => void;
   handleZoomIn: () => void;
   handleZoomOut: () => void;
-  handleMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
-  handleMouseMove: (e: React.MouseEvent<HTMLCanvasElement>, nodes: DiagramNode[], hoveredNodeIdRef: React.MutableRefObject<string | null>) => void;
+  handleMouseDown: (e: CanvasMouseDown) => void;
+  handleMouseMove: (e: CanvasMousePosition, nodes: DiagramNode[], hoveredNodeIdRef: React.MutableRefObject<string | null>) => void;
   handleMouseUp: () => void;
   handleMouseLeave: (hoveredNodeIdRef: React.MutableRefObject<string | null>) => void;
   handleWheel: (e: WheelEvent) => void;
@@ -24,7 +27,7 @@ interface UseCanvasTransformReturn {
 }
 
 export const useCanvasTransform = (
-  canvasRef: React.RefObject<HTMLCanvasElement | null>
+  canvasRef: React.RefObject<DiagramCanvas | null>
 ): UseCanvasTransformReturn => {
   const transformRef = useRef<Transform>({ x: 0, y: 0, scale: 1 });
   const fittedTransformRef = useRef<Transform | null>(null);
@@ -35,7 +38,7 @@ export const useCanvasTransform = (
 
   const canvasToWorld = useCallback((cx: number, cy: number) => {
     const tr = transformRef.current;
-    const offset = (canvasRef.current as any)?.viewBoxOffset || { x: 0, y: 0 };
+    const offset = canvasRef.current?.viewBoxOffset || { x: 0, y: 0 };
     const wx = (cx - tr.x) / tr.scale - offset.x;
     const wy = (cy - tr.y) / tr.scale - offset.y;
     return { x: wx, y: wy };
@@ -65,7 +68,7 @@ export const useCanvasTransform = (
   }, [fitToScreen]);
 
   const applyViewBox = useCallback((viewBox: { x: number; y: number; width: number; height: number }) => {
-    const canvas = canvasRef.current as (HTMLCanvasElement & { viewBoxOffset?: { x: number; y: number } }) | null;
+    const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.viewBoxOffset = { x: -viewBox.x, y: -viewBox.y };
 
@@ -101,7 +104,7 @@ export const useCanvasTransform = (
     setTransformState({ x: newX, y: newY, scale: newScale });
   }, [canvasRef]);
 
-  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseDown = useCallback((e: CanvasMouseDown) => {
     if (e.button !== 0) return;
     isPanningRef.current = true;
     panStartRef.current = { x: e.clientX - transformRef.current.x, y: e.clientY - transformRef.current.y };
@@ -109,7 +112,7 @@ export const useCanvasTransform = (
   }, [canvasRef]);
 
   const handleMouseMove = useCallback((
-    e: React.MouseEvent<HTMLCanvasElement>,
+    e: CanvasMousePosition,
     nodes: DiagramNode[],
     hoveredNodeIdRef: React.MutableRefObject<string | null>
   ) => {

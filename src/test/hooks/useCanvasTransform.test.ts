@@ -1,10 +1,10 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useCanvasTransform } from '../../hooks/useCanvasTransform';
-import type { DiagramNode } from '../../types';
+import type { DiagramCanvas, DiagramNode } from '../../types';
 
 // 800×600 canvas, dpr=1 → logical centre (400, 300)
-const makeCanvas = (w = 800, h = 600) => {
+const makeCanvas = (w = 800, h = 600): DiagramCanvas => {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -40,7 +40,7 @@ describe('useCanvasTransform – canvasToWorld', () => {
 
   it('applies viewBoxOffset stored on canvas element', () => {
     const canvas = makeCanvas();
-    (canvas as any).viewBoxOffset = { x: -20, y: -10 };
+    canvas.viewBoxOffset = { x: -20, y: -10 };
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     // wx = (100 - 0) / 1 - (-20) = 120, wy = (200 - 0) / 1 - (-10) = 210
     const pos = result.current.canvasToWorld(100, 200);
@@ -153,9 +153,9 @@ describe('useCanvasTransform – pan (mouseDown / mouseMove / mouseUp)', () => {
     const canvas = makeCanvas();
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     // mouseDown at (200, 150): panStart = { x: 200-0, y: 150-0 } = { x: 200, y: 150 }
-    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 } as any); });
+    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 }); });
     // mouseMove to (220, 170): newX = 220-200=20, newY=170-150=20
-    act(() => { result.current.handleMouseMove({ clientX: 220, clientY: 170 } as any, [], { current: null }); });
+    act(() => { result.current.handleMouseMove({ clientX: 220, clientY: 170 }, [], { current: null }); });
     expect(result.current.transformState.x).toBe(20);
     expect(result.current.transformState.y).toBe(20);
   });
@@ -163,9 +163,9 @@ describe('useCanvasTransform – pan (mouseDown / mouseMove / mouseUp)', () => {
   it('ignores right-click mouseDown (button !== 0)', () => {
     const canvas = makeCanvas();
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
-    act(() => { result.current.handleMouseDown({ button: 2, clientX: 200, clientY: 150 } as any); });
+    act(() => { result.current.handleMouseDown({ button: 2, clientX: 200, clientY: 150 }); });
     // Not panning → mouseMove should not update transform
-    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 } as any, [], { current: null }); });
+    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 }, [], { current: null }); });
     expect(result.current.transformState.x).toBe(0);
     expect(result.current.transformState.y).toBe(0);
   });
@@ -173,10 +173,10 @@ describe('useCanvasTransform – pan (mouseDown / mouseMove / mouseUp)', () => {
   it('mouseUp stops panning', () => {
     const canvas = makeCanvas();
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
-    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 } as any); });
+    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 }); });
     act(() => { result.current.handleMouseUp(); });
     // Move after up → transform should not change
-    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 } as any, [], { current: null }); });
+    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 }, [], { current: null }); });
     expect(result.current.transformState.x).toBe(0);
     expect(result.current.transformState.y).toBe(0);
   });
@@ -193,7 +193,7 @@ describe('useCanvasTransform – handleMouseMove hover detection', () => {
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     const hoveredRef = { current: null as string | null };
     const node = makeNode();
-    act(() => { result.current.handleMouseMove({ clientX: 100, clientY: 100 } as any, [node], hoveredRef); });
+    act(() => { result.current.handleMouseMove({ clientX: 100, clientY: 100 }, [node], hoveredRef); });
     expect(hoveredRef.current).toBe('n1');
   });
 
@@ -202,7 +202,7 @@ describe('useCanvasTransform – handleMouseMove hover detection', () => {
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
     const hoveredRef = { current: 'n1' as string | null };
     const node = makeNode();
-    act(() => { result.current.handleMouseMove({ clientX: 500, clientY: 500 } as any, [node], hoveredRef); });
+    act(() => { result.current.handleMouseMove({ clientX: 500, clientY: 500 }, [node], hoveredRef); });
     expect(hoveredRef.current).toBeNull();
   });
 
@@ -212,7 +212,7 @@ describe('useCanvasTransform – handleMouseMove hover detection', () => {
     const hoveredRef = { current: null as string | null };
     const nodeA = makeNode({ id: 'A', x: 100, y: 100 });
     const nodeB = makeNode({ id: 'B', x: 300, y: 300 });
-    act(() => { result.current.handleMouseMove({ clientX: 100, clientY: 100 } as any, [nodeA, nodeB], hoveredRef); });
+    act(() => { result.current.handleMouseMove({ clientX: 100, clientY: 100 }, [nodeA, nodeB], hoveredRef); });
     expect(hoveredRef.current).toBe('A');
   });
 });
@@ -231,10 +231,10 @@ describe('useCanvasTransform – handleMouseLeave', () => {
   it('stops panning', () => {
     const canvas = makeCanvas();
     const { result } = renderHook(() => useCanvasTransform({ current: canvas }));
-    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 } as any); });
+    act(() => { result.current.handleMouseDown({ button: 0, clientX: 200, clientY: 150 }); });
     act(() => { result.current.handleMouseLeave({ current: null }); });
     // After leave, mousemove should not update transform
-    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 } as any, [], { current: null }); });
+    act(() => { result.current.handleMouseMove({ clientX: 300, clientY: 250 }, [], { current: null }); });
     expect(result.current.transformState.x).toBe(0);
   });
 });

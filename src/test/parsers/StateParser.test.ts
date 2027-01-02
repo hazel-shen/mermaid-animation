@@ -597,7 +597,7 @@ describe('parseStateEdgeLabels', () => {
     const identityResult = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     const identityMatrix = {
       a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
-      inverse: () => ({ ...identityResult, multiply: (_: unknown) => identityResult }),
+      inverse: () => ({ ...identityResult, multiply: () => identityResult }),
     } as unknown as DOMMatrix;
 
     Object.defineProperty(SVGElement.prototype, 'getCTM', {

@@ -980,7 +980,7 @@ export const renderFrame = (
   // Normal nodes + notes (step numbers always on top)
   nodes
     .filter(n => n.type !== 'cluster' && n.nodeKind !== 'stepNum' && n.nodeKind !== 'activation')
-    .sort((a, _b) => (a.type === 'note' ? 1 : 0))
+    .sort(a => (a.type === 'note' ? 1 : 0))
     .forEach(node => {
       let n = node;
       if (isDarkMode && !node.preserveColor) {

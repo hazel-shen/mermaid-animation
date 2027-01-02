@@ -1,41 +1,68 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 
 interface UseEditorResizeReturn {
   editorWidth: number;
-  isResizingRef: React.MutableRefObject<boolean>;
+  isResizing: boolean;
   handleResizeStart: (e: React.MouseEvent) => void;
 }
 
 export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
   const [editorWidth, setEditorWidth] = useState(initialWidth);
-  const isResizingRef = useRef(false);
-  const resizeStartXRef = useRef(0);
-  const resizeStartWRef = useRef(0);
+  const [isResizing, setIsResizing] = useState(false);
+  const cleanupResizeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => cleanupResizeRef.current?.(), []);
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return;
     e.preventDefault();
-    isResizingRef.current = true;
-    resizeStartXRef.current = e.clientX;
-    resizeStartWRef.current = editorWidth;
+    cleanupResizeRef.current?.();
+
+    const startX = e.clientX;
+    const bodyStyle = document.body.style;
+    const previousCursor = bodyStyle.cursor;
+    const previousCursorPriority = bodyStyle.getPropertyPriority('cursor');
+    const selectionStyles = ['user-select', '-webkit-user-select'].map(property => ({
+      property,
+      value: bodyStyle.getPropertyValue(property),
+      priority: bodyStyle.getPropertyPriority(property),
+    }));
 
     const onMove = (ev: MouseEvent) => {
-      if (!isResizingRef.current) return;
-      const delta = ev.clientX - resizeStartXRef.current;
-      const newW = Math.min(Math.max(resizeStartWRef.current + delta, 180), 600);
-      setEditorWidth(newW);
+      const delta = ev.clientX - startX;
+      setEditorWidth(Math.min(Math.max(editorWidth + delta, 180), 600));
     };
-    const onUp = () => {
-      isResizingRef.current = false;
+    const cleanupResize = () => {
       window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('blur', endResize);
+      bodyStyle.setProperty('cursor', previousCursor, previousCursorPriority);
+      // Some browsers expose the two selection properties as aliases. Clear
+      // missing declarations before restoring any saved values.
+      for (const { property, value } of selectionStyles) {
+        if (!value) bodyStyle.removeProperty(property);
+      }
+      for (const { property, value, priority } of selectionStyles) {
+        if (value) bodyStyle.setProperty(property, value, priority);
+      }
+      cleanupResizeRef.current = null;
     };
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
+    const endResize = () => {
+      cleanupResize();
+      setIsResizing(false);
+    };
+    const onMouseUp = (ev: MouseEvent) => {
+      if (ev.button === 0) endResize();
+    };
+
+    cleanupResizeRef.current = cleanupResize;
+    setIsResizing(true);
+    bodyStyle.cursor = 'col-resize';
+    for (const { property } of selectionStyles) bodyStyle.setProperty(property, 'none', 'important');
     window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('blur', endResize);
   }, [editorWidth]);
 
-  return { editorWidth, isResizingRef, handleResizeStart };
+  return { editorWidth, isResizing, handleResizeStart };
 };
