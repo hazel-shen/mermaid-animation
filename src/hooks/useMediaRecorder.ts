@@ -121,10 +121,15 @@ function recordVideo({ canvas, draw }: RecordingFrame, session: RecordingSession
     rafId?: number;
     stopTimer?: ReturnType<typeof setTimeout>;
   } = {};
+  const stopDrawing = () => {
+    if (resources.rafId === undefined) return;
+    cancelAnimationFrame(resources.rafId);
+    resources.rafId = undefined;
+  };
   session.setCleanup(() => {
-    const { recorder, rafId, stopTimer } = resources;
+    const { recorder, stopTimer } = resources;
     clearTimeout(stopTimer);
-    if (rafId !== undefined) cancelAnimationFrame(rafId);
+    stopDrawing();
     try {
       if (recorder) {
         recorder.ondataavailable = null;
@@ -151,11 +156,17 @@ function recordVideo({ canvas, draw }: RecordingFrame, session: RecordingSession
 
   // The live canvas already advances particles during video recording.
   const drawNextFrame = () => session.run(() => {
+    if (mediaRecorder.state === 'inactive') {
+      stopDrawing();
+      return;
+    }
     draw();
     resources.rafId = requestAnimationFrame(drawNextFrame);
   });
   resources.rafId = requestAnimationFrame(drawNextFrame);
   resources.stopTimer = setTimeout(() => session.run(() => {
+    // Keep the recorder and tracks alive until MediaRecorder delivers its final data.
+    stopDrawing();
     if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
   }), DURATION_MS);
 }

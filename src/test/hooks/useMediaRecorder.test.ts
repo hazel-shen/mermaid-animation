@@ -27,11 +27,11 @@ function makeRecorder() {
     onstop: null as (() => void) | null,
     onerror: null as ((event: Event) => void) | null,
     start: vi.fn(() => { recorder.state = 'recording'; }),
-    stop: vi.fn(() => {
-      recorder.state = 'inactive';
+    stop: vi.fn(() => { recorder.state = 'inactive'; }),
+    emitStop: () => {
       recorder.ondataavailable?.({ data: new Blob(['video frame']) });
       recorder.onstop?.();
-    }),
+    },
   };
   return recorder;
 }
@@ -213,11 +213,23 @@ describe('useMediaRecorder video recording', () => {
     expect(recorder.stop).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
 
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(cancelFrame).toHaveBeenCalledWith(31);
+    expect(result.current.isRecording).toBe(true);
+    expect(trackStop).not.toHaveBeenCalled();
+    expect(downloads).toEqual([]);
+
+    // A frame pending when stop was requested must not interfere with final data.
+    const scheduledFrame = requestFrame.mock.calls[0][0];
+    act(() => scheduledFrame(4000));
+    expect(renderFrame).toHaveBeenCalledTimes(1);
+    act(() => recorder.emitStop());
+
     expect(result.current.isRecording).toBe(false);
     expect(downloads).toEqual([filename]);
     expect(createObjectURL.mock.calls[0][0]).toMatchObject({ type: mimeType, size: 11 });
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:recording');
-    expect(cancelFrame).toHaveBeenCalledWith(31);
+    expect(cancelFrame).toHaveBeenCalledTimes(1);
     expect(trackStop).toHaveBeenCalledTimes(1);
   });
 });
