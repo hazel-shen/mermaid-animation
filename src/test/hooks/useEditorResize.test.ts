@@ -10,8 +10,8 @@ const renderResizeHandle = (initialWidth = 320) => {
   }, 'Resize editor'));
   const handle = getByRole('button', { name: 'Resize editor' });
 
-  const startResize = (clientX = 300) => {
-    const event = createEvent.mouseDown(handle, { clientX });
+  const startResize = (clientX = 300, button = 0) => {
+    const event = createEvent.mouseDown(handle, { clientX, button });
     fireEvent(handle, event);
     return event;
   };
@@ -32,10 +32,19 @@ describe('useEditorResize – handleResizeStart', () => {
     expect(startResize().defaultPrevented).toBe(true);
   });
 
-  it('sets isResizingRef to true', () => {
+  it('reports isResizing immediately on primary mousedown', () => {
     const { result, startResize } = renderResizeHandle();
     startResize();
-    expect(result.current.isResizingRef.current).toBe(true);
+    expect(result.current.isResizing).toBe(true);
+  });
+
+  it('lets a secondary mouse button use its default action without starting a drag', () => {
+    const { result, startResize } = renderResizeHandle();
+    const event = startResize(300, 2);
+    expect(event.defaultPrevented).toBe(false);
+    expect(result.current.isResizing).toBe(false);
+    fireEvent.mouseMove(window, { clientX: 350 });
+    expect(result.current.editorWidth).toBe(320);
   });
 
   it('sets the drag cursor and disables text selection', () => {
@@ -89,6 +98,19 @@ describe('useEditorResize – mousemove', () => {
 });
 
 describe('useEditorResize – ending a drag', () => {
+  it('keeps the primary drag active through a secondary press and release', () => {
+    const { result, startResize } = renderResizeHandle();
+    startResize();
+    startResize(350, 2);
+    fireEvent.mouseUp(window, { button: 2 });
+    expect(result.current.isResizing).toBe(true);
+    fireEvent.mouseMove(window, { clientX: 380 });
+    expect(result.current.editorWidth).toBe(400);
+
+    fireEvent.mouseUp(window, { button: 0 });
+    expect(result.current.isResizing).toBe(false);
+  });
+
   it.each(['mouseup', 'blur'])('stops updating width and restores body styles on %s', eventType => {
     document.body.style.setProperty('cursor', 'crosshair', 'important');
     document.body.style.userSelect = 'text';
@@ -97,8 +119,9 @@ describe('useEditorResize – ending a drag', () => {
     fireEvent.mouseMove(window, { clientX: 340 });
     expect(result.current.editorWidth).toBe(360);
 
-    fireEvent(window, new Event(eventType));
-    expect(result.current.isResizingRef.current).toBe(false);
+    if (eventType === 'mouseup') fireEvent.mouseUp(window, { button: 0 });
+    else fireEvent(window, new Event('blur'));
+    expect(result.current.isResizing).toBe(false);
     expect(document.body.style.cursor).toBe('crosshair');
     expect(document.body.style.getPropertyPriority('cursor')).toBe('important');
     expect(document.body.style.userSelect).toBe('text');
@@ -107,11 +130,10 @@ describe('useEditorResize – ending a drag', () => {
   });
 
   it('removes the drag listeners and restores body styles on unmount', () => {
-    const { result, startResize, unmount } = renderResizeHandle();
+    const { startResize, unmount } = renderResizeHandle();
     const addListener = vi.spyOn(window, 'addEventListener');
     const removeListener = vi.spyOn(window, 'removeEventListener');
     startResize();
-    const resizeRef = result.current.isResizingRef;
     unmount();
 
     for (const type of ['mousemove', 'mouseup', 'blur']) {
@@ -119,7 +141,6 @@ describe('useEditorResize – ending a drag', () => {
       expect(listener).toBeDefined();
       expect(removeListener).toHaveBeenCalledWith(type, listener);
     }
-    expect(resizeRef.current).toBe(false);
     expect(document.body.style.cursor).toBe('');
     expect(document.body.style.userSelect).toBe('');
   });

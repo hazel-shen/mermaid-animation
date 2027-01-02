@@ -78,7 +78,7 @@ const CanvasDiagram = () => {
   } = useCanvasTransform(canvasRef);
 
   const { isRecording, startDownload } = useMediaRecorder();
-  const { editorWidth, isResizingRef, handleResizeStart } = useEditorResize(320);
+  const { editorWidth, isResizing, handleResizeStart } = useEditorResize(320);
 
   // Keep canvas buffer synced to container size
   useCanvasResize(canvasRef, canvasContainerRef as React.RefObject<HTMLDivElement>, refitOnResize);
@@ -227,7 +227,7 @@ const CanvasDiagram = () => {
           isOpen={isEditorOpen}
           isDesktop={isDesktop}
           editorWidth={editorWidth}
-          isResizing={isResizingRef.current}
+          isResizing={isResizing}
           samples={SAMPLE_OPTIONS}
           selectedSample={selectedSample}
           onCodeChange={setCode}

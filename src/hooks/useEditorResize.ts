@@ -2,18 +2,19 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 
 interface UseEditorResizeReturn {
   editorWidth: number;
-  isResizingRef: React.MutableRefObject<boolean>;
+  isResizing: boolean;
   handleResizeStart: (e: React.MouseEvent) => void;
 }
 
 export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
   const [editorWidth, setEditorWidth] = useState(initialWidth);
-  const isResizingRef = useRef(false);
+  const [isResizing, setIsResizing] = useState(false);
   const cleanupResizeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => cleanupResizeRef.current?.(), []);
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     cleanupResizeRef.current?.();
 
@@ -28,24 +29,30 @@ export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
       const delta = ev.clientX - startX;
       setEditorWidth(Math.min(Math.max(editorWidth + delta, 180), 600));
     };
-    const endResize = () => {
+    const cleanupResize = () => {
       window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', endResize);
+      window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('blur', endResize);
       bodyStyle.setProperty('cursor', previousCursor, previousCursorPriority);
       bodyStyle.setProperty('user-select', previousUserSelect, previousUserSelectPriority);
-      isResizingRef.current = false;
       cleanupResizeRef.current = null;
     };
+    const endResize = () => {
+      cleanupResize();
+      setIsResizing(false);
+    };
+    const onMouseUp = (ev: MouseEvent) => {
+      if (ev.button === 0) endResize();
+    };
 
-    isResizingRef.current = true;
-    cleanupResizeRef.current = endResize;
+    cleanupResizeRef.current = cleanupResize;
+    setIsResizing(true);
     bodyStyle.cursor = 'col-resize';
     bodyStyle.userSelect = 'none';
     window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', endResize);
+    window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('blur', endResize);
   }, [editorWidth]);
 
-  return { editorWidth, isResizingRef, handleResizeStart };
+  return { editorWidth, isResizing, handleResizeStart };
 };
