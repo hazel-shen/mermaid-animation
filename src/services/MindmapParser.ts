@@ -80,7 +80,7 @@ const extractLabel = (g: Element): string => {
   return '';
 };
 
-export const parseMindmapNodes = (svgElement: SVGSVGElement, _isPremium: boolean): DiagramNode[] => {
+export const parseMindmapNodes: (svgElement: SVGSVGElement, isPremium: boolean) => DiagramNode[] = (svgElement) => {
   const nodes: DiagramNode[] = [];
 
   // Mermaid 11: all mindmap nodes carry the class "mindmap-node"
@@ -272,7 +272,7 @@ export const snapMindmapEdgesToNodes = (
   });
 };
 
-export const parseMindmapEdges = (svgElement: SVGSVGElement, _isPremium: boolean): DiagramEdge[] => {
+export const parseMindmapEdges: (svgElement: SVGSVGElement, isPremium: boolean) => DiagramEdge[] = (svgElement) => {
   const edges: DiagramEdge[] = [];
 
   // Mermaid 11: edges are paths with class "edge" inside g.edgePaths

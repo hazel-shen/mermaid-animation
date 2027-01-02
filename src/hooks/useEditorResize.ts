@@ -22,8 +22,11 @@ export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
     const bodyStyle = document.body.style;
     const previousCursor = bodyStyle.cursor;
     const previousCursorPriority = bodyStyle.getPropertyPriority('cursor');
-    const previousUserSelect = bodyStyle.userSelect;
-    const previousUserSelectPriority = bodyStyle.getPropertyPriority('user-select');
+    const selectionStyles = ['user-select', '-webkit-user-select'].map(property => ({
+      property,
+      value: bodyStyle.getPropertyValue(property),
+      priority: bodyStyle.getPropertyPriority(property),
+    }));
 
     const onMove = (ev: MouseEvent) => {
       const delta = ev.clientX - startX;
@@ -34,7 +37,14 @@ export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('blur', endResize);
       bodyStyle.setProperty('cursor', previousCursor, previousCursorPriority);
-      bodyStyle.setProperty('user-select', previousUserSelect, previousUserSelectPriority);
+      // Some browsers expose the two selection properties as aliases. Clear
+      // missing declarations before restoring any saved values.
+      for (const { property, value } of selectionStyles) {
+        if (!value) bodyStyle.removeProperty(property);
+      }
+      for (const { property, value, priority } of selectionStyles) {
+        if (value) bodyStyle.setProperty(property, value, priority);
+      }
       cleanupResizeRef.current = null;
     };
     const endResize = () => {
@@ -48,7 +58,7 @@ export const useEditorResize = (initialWidth = 320): UseEditorResizeReturn => {
     cleanupResizeRef.current = cleanupResize;
     setIsResizing(true);
     bodyStyle.cursor = 'col-resize';
-    bodyStyle.userSelect = 'none';
+    for (const { property } of selectionStyles) bodyStyle.setProperty(property, 'none', 'important');
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('blur', endResize);

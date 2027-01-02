@@ -3,7 +3,7 @@ import { renderFrame } from '../utils/canvasRenderer';
 import type { ExportBg, ParticleShape, CanvasBgMode, RenderFrameOptions } from '../utils/canvasRenderer';
 import type { ExportFormat } from '../components/ExportModal';
 import type { DownloadFormat } from './useMediaRecorder';
-import type { DiagramNode, DiagramEdge, SeqLabel } from '../types';
+import type { DiagramCanvas, DiagramNode, DiagramEdge, SeqLabel } from '../types';
 import type { Particle } from '../utils/particle';
 
 /**
@@ -28,7 +28,7 @@ export const computeExportFrame = (
 };
 
 interface UseExportPipelineArgs {
-  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  canvasRef: React.RefObject<DiagramCanvas | null>;
   hiddenContainerRef: React.RefObject<HTMLDivElement | null>;
   diagramSizeRef: React.MutableRefObject<{ w: number; h: number }>;
   hoveredNodeIdRef: React.RefObject<string | null>;
@@ -93,7 +93,7 @@ export const useExportPipeline = ({
   const buildExportFrame = useCallback((padding = 40, ss = 2) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
-    const diagramOffset = (canvas as any).viewBoxOffset || { x: 0, y: 0 };
+    const diagramOffset = canvas.viewBoxOffset || { x: 0, y: 0 };
     return { ...computeExportFrame(diagramSizeRef.current, padding, ss), diagramOffset };
   }, [canvasRef, diagramSizeRef]);
 

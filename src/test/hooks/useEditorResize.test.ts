@@ -24,6 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.style.removeProperty('cursor');
   document.body.style.removeProperty('user-select');
+  document.body.style.removeProperty('-webkit-user-select');
 });
 
 describe('useEditorResize – handleResizeStart', () => {
@@ -52,6 +53,7 @@ describe('useEditorResize – handleResizeStart', () => {
     startResize();
     expect(document.body.style.cursor).toBe('col-resize');
     expect(document.body.style.userSelect).toBe('none');
+    expect(document.body.style.getPropertyValue('-webkit-user-select')).toBe('none');
   });
 
   it('removes the previous listener before starting another drag', () => {
@@ -113,9 +115,14 @@ describe('useEditorResize – ending a drag', () => {
 
   it.each(['mouseup', 'blur'])('stops updating width and restores body styles on %s', eventType => {
     document.body.style.setProperty('cursor', 'crosshair', 'important');
-    document.body.style.userSelect = 'text';
+    document.body.style.setProperty('user-select', 'text', 'important');
+    document.body.style.setProperty('-webkit-user-select', 'all');
     const { result, startResize } = renderResizeHandle();
     startResize();
+    expect(document.body.style.getPropertyValue('user-select')).toBe('none');
+    expect(document.body.style.getPropertyPriority('user-select')).toBe('important');
+    expect(document.body.style.getPropertyValue('-webkit-user-select')).toBe('none');
+    expect(document.body.style.getPropertyPriority('-webkit-user-select')).toBe('important');
     fireEvent.mouseMove(window, { clientX: 340 });
     expect(result.current.editorWidth).toBe(360);
 
@@ -125,6 +132,9 @@ describe('useEditorResize – ending a drag', () => {
     expect(document.body.style.cursor).toBe('crosshair');
     expect(document.body.style.getPropertyPriority('cursor')).toBe('important');
     expect(document.body.style.userSelect).toBe('text');
+    expect(document.body.style.getPropertyPriority('user-select')).toBe('important');
+    expect(document.body.style.getPropertyValue('-webkit-user-select')).toBe('all');
+    expect(document.body.style.getPropertyPriority('-webkit-user-select')).toBe('');
     fireEvent.mouseMove(window, { clientX: 900 });
     expect(result.current.editorWidth).toBe(360);
   });
@@ -143,5 +153,6 @@ describe('useEditorResize – ending a drag', () => {
     }
     expect(document.body.style.cursor).toBe('');
     expect(document.body.style.userSelect).toBe('');
+    expect(document.body.style.getPropertyValue('-webkit-user-select')).toBe('');
   });
 });

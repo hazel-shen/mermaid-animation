@@ -156,6 +156,11 @@ export type SeqLabel = {
   rotation?: number;
 };
 
+export type DiagramCanvas = HTMLCanvasElement & {
+  viewBoxOffset?: { x: number; y: number };
+  _lastTransform?: Transform;
+};
+
 export type Transform = {
   x: number;
   y: number;

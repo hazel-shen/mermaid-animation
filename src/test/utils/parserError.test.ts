@@ -174,14 +174,14 @@ describe('locale completeness', () => {
     'svgFailed',
     'parseErrorLine',
     'unknown',
-  ];
+  ] as const;
 
   it.each([
     ['en', en],
     ['zh-TW', zhTW],
     ['ja', ja],
   ])('%s defines every editor.errors key', (_lang, locale) => {
-    const errors = (locale as any).editor?.errors;
+    const errors = locale.editor?.errors;
     expect(errors).toBeDefined();
     for (const key of REQUIRED_KEYS) {
       expect(errors[key], `missing editor.errors.${key}`).toBeTypeOf('string');

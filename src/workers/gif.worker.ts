@@ -22,7 +22,8 @@ type WorkerInMsg = InitMsg | FrameMsg | FinishMsg;
 let encoder: ReturnType<typeof GIFEncoder>;
 let width = 0;
 let height = 0;
-let frameDelay = 0;
+let fps = 0;
+let frameCount = 0;
 let sharedPalette: number[][] | null = null; // kept for first-frame init guard only
 
 self.onmessage = (e: MessageEvent<WorkerInMsg>) => {
@@ -31,7 +32,8 @@ self.onmessage = (e: MessageEvent<WorkerInMsg>) => {
   if (msg.type === 'init') {
     width = msg.width;
     height = msg.height;
-    frameDelay = Math.round(100 / msg.fps);
+    fps = msg.fps;
+    frameCount = 0;
     encoder = GIFEncoder();
     sharedPalette = null;
     return;
@@ -47,10 +49,14 @@ self.onmessage = (e: MessageEvent<WorkerInMsg>) => {
       sharedPalette = quantize(rgba, 256, { format: 'rgb565' });
     }
     const index = applyPalette(rgba, sharedPalette, 'rgb565');
+    // Round cumulative times to GIF centiseconds to avoid per-frame drift.
+    const startCentiseconds = Math.round(frameCount * 100 / fps);
+    const endCentiseconds = Math.round((frameCount + 1) * 100 / fps);
     encoder.writeFrame(index, width, height, {
       palette: sharedPalette,
-      delay: frameDelay,
+      delay: (endCentiseconds - startCentiseconds) * 10, // gifenc expects milliseconds.
     });
+    frameCount++;
     return;
   }
 

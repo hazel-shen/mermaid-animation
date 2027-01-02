@@ -36,7 +36,7 @@ const insideBoundaryGroup = (el: Element): boolean => {
  *
  * Returns boundaries first (rendered as cluster background layer), then elements.
  */
-export const parseC4Nodes = (svgElement: SVGSVGElement, _isPremium: boolean): DiagramNode[] => {
+export const parseC4Nodes: (svgElement: SVGSVGElement, isPremium: boolean) => DiagramNode[] = (svgElement) => {
   const nodes: DiagramNode[] = [];
 
   // --- 1. Boundaries → cluster nodes (background layer) --------------------

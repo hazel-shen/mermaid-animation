@@ -10,21 +10,20 @@ import { ExportModal } from './components/ExportModal';
 
 import { useMermaidParser } from './hooks/useMermaidParser';
 import { useCanvasTransform, useCanvasResize } from './hooks/useCanvasTransform';
-import { useParticleSystem } from './hooks/useParticleSystem';
 import { useMediaRecorder } from './hooks/useMediaRecorder';
 import { useEditorResize } from './hooks/useEditorResize';
 import { useExportPipeline } from './hooks/useExportPipeline';
 
 import { renderFrame } from './utils/canvasRenderer';
 import { applyParticleSettingsPatch, DEFAULT_PARTICLE_SETTINGS } from './utils/particleSettings';
-import type { ParticleSettings } from './types';
+import type { DiagramCanvas, ParticleSettings } from './types';
 
 import { SAMPLES, SAMPLE_KEYS, DEFAULT_SAMPLE_KEY } from './constants/sampleDiagrams';
 
 // --- 主元件 ---
 const CanvasDiagram = () => {
   const { t } = useTranslation();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<DiagramCanvas>(null);
   const hiddenContainerRef = useRef<HTMLDivElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const hoveredNodeIdRef = useRef<string | null>(null);
@@ -52,10 +51,8 @@ const CanvasDiagram = () => {
   }, []);
 
   // --- Hooks ---
-  const { nodes, edges, seqLabels, isLoading, error, renderMermaidToData, viewBox } =
+  const { nodes, edges, particles, seqLabels, isLoading, error, renderMermaidToData, viewBox } =
     useMermaidParser(code, true, hiddenContainerRef as React.RefObject<HTMLDivElement>);
-
-  const particles = useParticleSystem(edges);
 
   const {
     transformRef,
@@ -119,12 +116,12 @@ const CanvasDiagram = () => {
       // canvas.width/height are physical pixels; pass CSS-pixel dimensions to renderFrame
       const w = canvas.width / dpr;
       const h = canvas.height / dpr;
-      const offset = (canvas as any).viewBoxOffset || { x: 0, y: 0 };
+      const offset = canvas.viewBoxOffset || { x: 0, y: 0 };
       const tr = transformRef.current;
 
       particles.forEach(p => p.update(particleSpeed));
 
-      (canvas as any)._lastTransform = tr;
+      canvas._lastTransform = tr;
       renderFrame(ctx, w, h, tr, offset, isRecording, {
         nodes,
         edges,
